@@ -63,6 +63,15 @@ public class ComputeEngineInstance extends AbstractCloudSlave {
     // startup script exit reporting was configured
     private final boolean waitForStartupScript;
     private Integer launchTimeout; // Seconds
+    /**
+     * Whether the agent has connected to the controller at least once, not whether it is currently
+     * connected. Persisted and never reset, so it stays true while the agent is offline, e.g. after a
+     * controller restart before it reconnects.
+     *
+     * <p>The field has always been named {@code connected}. Since it is already persisted in node
+     * configurations, the name is kept rather than renamed to something more representative such as
+     * {@code connectedAtLeastOnce}.
+     */
     private Boolean connected;
     /** Wall-clock time when this node was provisioned; used for never-online cleanup. */
     private final long provisionedAtMillis;
@@ -178,17 +187,20 @@ public class ComputeEngineInstance extends AbstractCloudSlave {
         }
     }
 
+    /**
+     * Marks the agent as having connected at least once and saves the node.
+     *
+     * @see #hasEverConnected()
+     */
     public void onConnected() {
         if (hasEverConnected()) {
             return;
         }
         this.connected = true;
-        // Persist the flag, otherwise after a controller restart this agent looks like it never came online
-        // and is terminated by the launch timeout cleanup before it can reconnect.
         try {
-            save();
+            Jenkins.get().updateNode(this);
         } catch (IOException e) {
-            LOGGER.log(Level.WARNING, "Failed to save connected state of node " + getNodeName(), e);
+            LOGGER.log(Level.WARNING, e, () -> "Failed to save connected state of node " + getNodeName());
         }
     }
 
