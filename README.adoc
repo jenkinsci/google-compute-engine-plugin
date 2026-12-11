@@ -157,6 +157,24 @@ bash setup-gce-image.sh
 
 This creates an image named `jenkins-gce-integration-test-jre` in your GCP project. Use `--recreate` to rebuild or `--delete` to remove it. See link:./testimages/linux/install-java.sh[`install-java.sh`] for the provisioning steps.
 
+[[os-login]]
+=== OS Login
+
+The plugin's default Linux agent authentication uses a generated SSH key that it adds to the agent VM's `ssh-keys` metadata. When OS Login is enabled on an agent VM, the Compute Engine guest agent ignores SSH keys stored in project or instance metadata, so the generated key cannot authenticate and the agent may fail to connect. See the Google Cloud documentation for https://cloud.google.com/compute/docs/oslogin[OS Login].
+
+The plugin also checks the SSH server host key using GCE guest attributes. If the expected host-key attribute is unavailable, the plugin logs a warning and currently continues without verifying the key. GCE documents this SSH host-key use of guest attributes for VMs with OS Login disabled; see https://cloud.google.com/compute/docs/metadata/manage-guest-attributes[Guest Attributes].
+
+OS Login is therefore not supported for agent VMs using the default generated-key configuration. If OS Login is enabled project-wide and your organization policy permits an instance-level override, disable it in the agent configuration's custom metadata:
+
+[source,yaml]
+----
+customMetadata:
+  - key: enable-oslogin
+    value: "FALSE"
+----
+
+Instance metadata overrides the project-level setting. See <<custom-metadata,Custom Metadata>> and the Google Cloud documentation for https://cloud.google.com/compute/docs/oslogin/set-up-oslogin[disabling OS Login].
+
 [[windows]]
 === Windows
 
