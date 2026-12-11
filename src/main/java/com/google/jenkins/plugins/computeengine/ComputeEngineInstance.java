@@ -21,6 +21,7 @@ import com.google.cloud.graphite.platforms.plugin.client.ComputeClient.Operation
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Strings;
 import com.google.jenkins.plugins.computeengine.ssh.GoogleKeyCredential;
+import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.Nullable;
 import hudson.Extension;
 import hudson.model.Computer;
@@ -63,9 +64,25 @@ public class ComputeEngineInstance extends AbstractCloudSlave {
     // startup script exit reporting was configured
     private final boolean waitForStartupScript;
     private Integer launchTimeout; // Seconds
+    /**
+     * Whether the agent has connected to the controller at least once, not whether it is currently
+     * connected. Persisted and never reset, so it stays true while the agent is offline, e.g. after a
+     * controller restart before it reconnects. {@code null} until a connection is recorded.
+     *
+     * <p>The field has always been named {@code connected}. Since it is already persisted in node
+     * configurations, the name is kept rather than renamed to something more representative such as
+     * {@code connectedAtLeastOnce}.
+     */
+    @CheckForNull
     private Boolean connected;
     /** Wall-clock time when this node was provisioned; used for never-online cleanup. */
     private final long provisionedAtMillis;
+    /**
+     * Wall-clock time when this node was loaded from disk, e.g. after a controller restart; 0 if it was
+     * provisioned in this session. A restart interrupts any launch in progress, so the launch timeout
+     * is measured from here rather than from {@link #provisionedAtMillis}.
+     */
+    private transient long loadedAtMillis;
 
     private transient ComputeEngineCloud cloud;
 
@@ -172,8 +189,21 @@ public class ComputeEngineInstance extends AbstractCloudSlave {
         }
     }
 
+    /**
+     * Marks the agent as having connected at least once and saves the node.
+     *
+     * @see #hasEverConnected()
+     */
     public void onConnected() {
+        if (hasEverConnected()) {
+            return;
+        }
         this.connected = true;
+        try {
+            Jenkins.get().updateNode(this);
+        } catch (IOException e) {
+            LOGGER.log(Level.WARNING, e, () -> "Failed to save connected state of node " + getNodeName());
+        }
     }
 
     /** Initializes fields that may be missing after deserialization. */
@@ -181,6 +211,7 @@ public class ComputeEngineInstance extends AbstractCloudSlave {
         if (launchTimeout == null) {
             launchTimeout = InstanceConfiguration.DEFAULT_LAUNCH_TIMEOUT_SECONDS;
         }
+        loadedAtMillis = System.currentTimeMillis();
         return super.readResolve();
     }
 
@@ -191,13 +222,16 @@ public class ComputeEngineInstance extends AbstractCloudSlave {
 
     /**
      * @return true if this node has been waiting longer than the configured launch timeout without
-     *     coming online. Returns false when provision time is unknown (e.g. pre-upgrade deserialize).
+     *     coming online, counted from when it was provisioned or, if later, from when it was loaded
+     *     after a controller restart. Returns false when provision time is unknown (e.g. pre-upgrade
+     *     deserialize).
      */
     boolean isPastLaunchTimeout(long nowMillis) {
         if (provisionedAtMillis <= 0) {
             return false;
         }
-        return nowMillis - provisionedAtMillis > getLaunchTimeoutMillis();
+        long launchStartedAtMillis = Math.max(provisionedAtMillis, loadedAtMillis);
+        return nowMillis - launchStartedAtMillis > getLaunchTimeoutMillis();
     }
 
     /** Terminates this node (and any corresponding GCP VM) after it failed to ever come online. */
