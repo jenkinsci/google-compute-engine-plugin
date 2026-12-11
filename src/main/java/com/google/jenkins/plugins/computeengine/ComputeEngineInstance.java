@@ -21,6 +21,7 @@ import com.google.cloud.graphite.platforms.plugin.client.ComputeClient.Operation
 import com.google.common.annotations.VisibleForTesting;
 import com.google.common.base.Strings;
 import com.google.jenkins.plugins.computeengine.ssh.GoogleKeyCredential;
+import edu.umd.cs.findbugs.annotations.CheckForNull;
 import edu.umd.cs.findbugs.annotations.Nullable;
 import hudson.Extension;
 import hudson.model.Computer;
@@ -66,12 +67,13 @@ public class ComputeEngineInstance extends AbstractCloudSlave {
     /**
      * Whether the agent has connected to the controller at least once, not whether it is currently
      * connected. Persisted and never reset, so it stays true while the agent is offline, e.g. after a
-     * controller restart before it reconnects.
+     * controller restart before it reconnects. {@code null} until a connection is recorded.
      *
      * <p>The field has always been named {@code connected}. Since it is already persisted in node
      * configurations, the name is kept rather than renamed to something more representative such as
      * {@code connectedAtLeastOnce}.
      */
+    @CheckForNull
     private Boolean connected;
     /** Wall-clock time when this node was provisioned; used for never-online cleanup. */
     private final long provisionedAtMillis;
