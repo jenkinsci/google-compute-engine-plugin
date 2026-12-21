@@ -7,6 +7,7 @@ import static com.google.jenkins.plugins.computeengine.integration.ITUtil.getLab
 import static com.google.jenkins.plugins.computeengine.integration.ITUtil.initCloud;
 import static com.google.jenkins.plugins.computeengine.integration.ITUtil.initCredentials;
 import static com.google.jenkins.plugins.computeengine.integration.ITUtil.instanceConfigurationBuilder;
+import static com.google.jenkins.plugins.computeengine.integration.ITUtil.runIdOption;
 import static com.google.jenkins.plugins.computeengine.integration.ITUtil.teardownResources;
 import static com.google.jenkins.plugins.computeengine.integration.ITUtil.windows;
 import static org.awaitility.Awaitility.await;
@@ -58,7 +59,10 @@ class ComputeEngineCloudRestartIT {
     @BeforeEach
     void init() throws Throwable {
         assumeFalse(windows);
-        rj.javaOptions(RESUMED_BUILD_WAITS_FOR_AGENT_LIKE_PRODUCTION, PROVISION_WITHOUT_LOAD_STATISTICS_DELAY)
+        rj.javaOptions(
+                        RESUMED_BUILD_WAITS_FOR_AGENT_LIKE_PRODUCTION,
+                        PROVISION_WITHOUT_LOAD_STATISTICS_DELAY,
+                        runIdOption())
                 .withLogger(ComputeEngineInstance.class, Level.FINE);
         rj.startJenkins();
         rj.runRemotely(r -> {
