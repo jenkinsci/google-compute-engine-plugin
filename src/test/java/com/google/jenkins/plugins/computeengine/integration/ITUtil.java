@@ -37,18 +37,15 @@ import com.cloudbees.plugins.credentials.domains.Domain;
 import com.google.api.services.compute.model.AccessConfig;
 import com.google.api.services.compute.model.AttachedDisk;
 import com.google.api.services.compute.model.AttachedDiskInitializeParams;
-import com.google.api.services.compute.model.Instance;
 import com.google.api.services.compute.model.InstanceProperties;
 import com.google.api.services.compute.model.InstanceTemplate;
 import com.google.api.services.compute.model.Metadata;
 import com.google.api.services.compute.model.NetworkInterface;
-import com.google.api.services.compute.model.Operation;
 import com.google.api.services.compute.model.ServiceAccount;
 import com.google.api.services.compute.model.Tags;
 import com.google.cloud.graphite.platforms.plugin.client.ClientFactory;
 import com.google.cloud.graphite.platforms.plugin.client.ComputeClient;
 import com.google.common.base.Strings;
-import com.google.common.collect.ImmutableMap;
 import com.google.jenkins.plugins.computeengine.AcceleratorConfiguration;
 import com.google.jenkins.plugins.computeengine.AutofilledNetworkConfiguration;
 import com.google.jenkins.plugins.computeengine.ComputeEngineCloud;
@@ -72,7 +69,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
 import jenkins.util.SystemProperties;
@@ -353,33 +349,23 @@ class ITUtil {
 
     /*
      * GCE labels can only be lower case letters, numbers, or dashes.
-     * Used to label the nodes created in a given testClass for deletion
+     * Used to label the nodes created in a given testClass for deletion. The labels include the ID of this test
+     * run (see IntegrationRun), so cleanup never touches VMs that belong to another run of the same test.
      */
     static Map<String, String> getLabel(Class testClass) {
-        return ImmutableMap.of(
-                testClass.getSimpleName().toLowerCase(), "delete", "user", System.getProperty("user.name", "unknown"));
+        return IntegrationRun.labels(testClass, System.getProperty("user.name", "unknown"), IntegrationRun.current());
+    }
+
+    /**
+     * The JVM option that gives this run's ID to a Jenkins JVM started by a {@code RealJenkins*} test. Pass it to
+     * {@code javaOptions} before the first start, so that the JVMs on both sides of a restart see the same ID.
+     */
+    static String runIdOption() {
+        return IntegrationRun.javaOption(IntegrationRun.current());
     }
 
     private static void deleteIntegrationInstances(
             boolean waitForCompletion, ComputeClient client, Map<String, String> label, Logger log) throws IOException {
-        List<Instance> instances = client.listInstancesWithLabel(PROJECT_ID, label);
-        log.info("Cleaning up old instances; found " + instances.size() + " instances to delete, it may take a while "
-                + "for this deletion");
-        for (Instance i : instances) {
-            safeDelete(i.getName(), waitForCompletion, client, log);
-        }
-    }
-
-    private static void safeDelete(String instanceId, boolean waitForCompletion, ComputeClient client, Logger log) {
-        try {
-            log.info("deleting instance: " + instanceId);
-            Operation operation = client.terminateInstanceAsync(PROJECT_ID, ZONE, instanceId);
-            if (waitForCompletion) {
-                client.waitForOperationCompletion(PROJECT_ID, operation.getName(), operation.getZone(), 3 * 60 * 1000);
-                log.info("deletion complete");
-            }
-        } catch (Exception e) {
-            log.warning(String.format("Error deleting instance %s: %s", instanceId, e.getMessage()));
-        }
+        IntegrationRun.deleteInstances(client, PROJECT_ID, ZONE, waitForCompletion, label, log);
     }
 }

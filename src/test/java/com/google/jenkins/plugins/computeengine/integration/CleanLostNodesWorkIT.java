@@ -9,6 +9,7 @@ import static com.google.jenkins.plugins.computeengine.integration.ITUtil.getLab
 import static com.google.jenkins.plugins.computeengine.integration.ITUtil.initCloud;
 import static com.google.jenkins.plugins.computeengine.integration.ITUtil.initCredentials;
 import static com.google.jenkins.plugins.computeengine.integration.ITUtil.instanceConfigurationBuilder;
+import static com.google.jenkins.plugins.computeengine.integration.ITUtil.runIdOption;
 import static com.google.jenkins.plugins.computeengine.integration.ITUtil.teardownResources;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -63,7 +64,7 @@ class CleanLostNodesWorkIT {
     @BeforeEach
     void init() throws Throwable {
         for (var rj : List.of(rj1, rj2)) {
-            rj.javaOptions(RECURRENCE_PERIOD_PROP).withLogger(CleanLostNodesWork.class, Level.FINEST);
+            rj.javaOptions(RECURRENCE_PERIOD_PROP, runIdOption()).withLogger(CleanLostNodesWork.class, Level.FINEST);
             rj.startJenkins();
             rj.runRemotely(r -> {
                 ExtensionList.lookup(StepDescriptor.class).add(new SemaphoreStep.DescriptorImpl());

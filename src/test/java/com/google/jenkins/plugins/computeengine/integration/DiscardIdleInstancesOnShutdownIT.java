@@ -7,6 +7,7 @@ import static com.google.jenkins.plugins.computeengine.integration.ITUtil.getLab
 import static com.google.jenkins.plugins.computeengine.integration.ITUtil.initCloud;
 import static com.google.jenkins.plugins.computeengine.integration.ITUtil.initCredentials;
 import static com.google.jenkins.plugins.computeengine.integration.ITUtil.instanceConfigurationBuilder;
+import static com.google.jenkins.plugins.computeengine.integration.ITUtil.runIdOption;
 import static com.google.jenkins.plugins.computeengine.integration.ITUtil.teardownResources;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -50,7 +51,7 @@ class DiscardIdleInstancesOnShutdownIT {
 
     @BeforeEach
     void init() throws Throwable {
-        rj.withLogger(DiscardIdleInstancesTerminator.class, Level.FINE);
+        rj.javaOptions(runIdOption()).withLogger(DiscardIdleInstancesTerminator.class, Level.FINE);
         rj.startJenkins();
         rj.run(r -> {
             initCredentials(r);
